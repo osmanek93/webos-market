@@ -13,7 +13,7 @@ permissions:
 env:
   # ===== AYARLAR =====
   # IPK katalogunun adresi (IPK deposundaki apps.json). KULLANICI ve DEPO kısımlarını değiştir.
-  KATALOG_URL: "https://raw.githubusercontent.com/KULLANICI/IPK-DEPO/main/apps.json"
+  KATALOG_URL: "https://raw.githubusercontent.com/osmanek93/IPK-DEPO/main/apps.json"
   # Telefondaki uygulamanın "yeni sürüm var" kontrolü için (otomatik, değiştirme)
   GUNCELLEME_URL: "https://github.com/${{ github.repository }}/releases/download/son-surum/surum.json"
 
