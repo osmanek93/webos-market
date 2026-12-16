@@ -1,0 +1,79 @@
+name: Derle
+
+on:
+  push:
+    paths:
+      - 'proje.zip'
+      - '.github/workflows/derle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # ===== AYARLAR =====
+  # IPK katalogunun adresi (IPK deposundaki apps.json). KULLANICI ve DEPO kısımlarını değiştir.
+  KATALOG_URL: "https://raw.githubusercontent.com/KULLANICI/IPK-DEPO/main/apps.json"
+  # Telefondaki uygulamanın "yeni sürüm var" kontrolü için (otomatik, değiştirme)
+  GUNCELLEME_URL: "https://github.com/${{ github.repository }}/releases/download/son-surum/surum.json"
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: proje.zip aç
+        run: |
+          rm -rf proje && mkdir proje
+          unzip -q proje.zip -d proje
+          # zip içinde tek üst klasör varsa onu bul
+          P=$(dirname "$(find proje -name settings.gradle.kts | head -1)")
+          echo "P=$P" >> "$GITHUB_ENV"
+          echo "Proje klasörü: $P"
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Android lisansları
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: APK derle
+        working-directory: ${{ env.P }}
+        run: |
+          gradle assembleDebug --no-daemon \
+            -PKATALOG_URL="$KATALOG_URL" \
+            -PGUNCELLEME_URL="$GUNCELLEME_URL" \
+            -PVERSION_CODE=${{ github.run_number }} \
+            -PVERSION_NAME="1.0.${{ github.run_number }}"
+
+      - name: APK'yı ve sürüm bilgisini hazırla
+        run: |
+          cp "$P/app/build/outputs/apk/debug/app-debug.apk" IPK-Market.apk
+          cat > surum.json <<JSON
+          {"versionCode": ${{ github.run_number }}, "versionName": "1.0.${{ github.run_number }}", "apk": "https://github.com/${{ github.repository }}/releases/download/son-surum/IPK-Market.apk"}
+          JSON
+
+      - name: Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPK-Market-apk
+          path: IPK-Market.apk
+
+      - name: Release olarak yayınla (telefondan indirmek için)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: son-surum
+          name: IPK Market (son sürüm)
+          files: |
+            IPK-Market.apk
+            surum.json
